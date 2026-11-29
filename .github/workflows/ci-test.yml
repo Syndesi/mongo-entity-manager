@@ -11,30 +11,30 @@ jobs:
     name: 'YML lint'
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker pull cytopia/yamllint
-      - run: docker run --rm -t -v $(pwd):/data cytopia/yamllint --config-file=tests/.yamllint .
+      - run: docker run --rm -t -v "$(pwd)":/data cytopia/yamllint --config-file=tests/.yamllint .
 
   markdown-lint:
     runs-on: ubuntu-latest
     name: 'Markdown lint'
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker pull tmknom/markdownlint
-      - run: docker run --rm -v $(pwd):/work tmknom/markdownlint '**/*.md' --config tests/.markdownlintrc --ignore vendor --ignore CHANGELOG.md --ignore var --ignore tmp
+      - run: docker run --rm -v "$(pwd)":/work tmknom/markdownlint '**/*.md' --config tests/.markdownlintrc --ignore vendor --ignore CHANGELOG.md --ignore var --ignore tmp
 
   cs-lint:
     runs-on: ubuntu-latest
     name: 'CS Lint'
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           tools: composer:v2
-      - run: composer install --dev --ignore-platform-req=php --quiet
+      - run: composer install --dev --quiet
         shell: bash
       - run: PHP_CS_FIXER_IGNORE_ENV=1 composer cs:list
         shell: bash
@@ -44,12 +44,12 @@ jobs:
     name: 'Psalm'
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           tools: composer:v2
-      - run: composer install --ignore-platform-req=php --quiet
+      - run: composer install --quiet
         shell: bash
       - run: composer psalm
         shell: bash
@@ -59,12 +59,12 @@ jobs:
     name: 'Phpstan'
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           tools: composer:v2
-      - run: composer install --ignore-platform-req=php --quiet
+      - run: composer install --quiet
         shell: bash
       - run: composer phpstan
         shell: bash
@@ -77,47 +77,35 @@ jobs:
       matrix:
         php-version: ['8.3', '8.4', '8.5']
     timeout-minutes: 5
+    env:
+      ENABLE_FEATURE_TEST: true
+      # the .env file contains the hostnames of the local docker setup, service containers are reachable via localhost
+      MONGODB_AUTH: mongodb://mongodb:password@localhost:27017
+    services:
+      mongodb:
+        image: mongo:8.3
+        env:
+          MONGO_INITDB_ROOT_USERNAME: mongodb
+          MONGO_INITDB_ROOT_PASSWORD: password
+        ports:
+          - "27017:27017"
+        options: >-
+          --health-cmd "mongosh --quiet --username mongodb --password password --authenticationDatabase admin --eval 'db.runCommand({ping: 1})'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-version }}
           tools: composer:v2
-      - run: composer install --ignore-platform-req=php --quiet
+      - run: composer install --quiet
         shell: bash
       - run: composer test
         shell: bash
       - run: cat ./tests/test.log
         shell: bash
-
-#  test-unit-coverage:
-#    runs-on: ubuntu-latest
-#    name: "Running unit test coverage"
-#    env:
-#      XDEBUG_MODE: coverage
-#    timeout-minutes: 5
-#    needs:
-#      - test-unit
-#    steps:
-#      - uses: actions/checkout@v4
-#      - uses: shivammathur/setup-php@v2
-#        with:
-#          php-version: '8.4'
-#          extensions: xdebug
-#          tools: composer:v2
-#      - run: composer install --ignore-platform-req=php --quiet
-#        shell: bash
-#      - run: composer test:coverage:xml
-#        shell: bash
-#      - uses: paambaati/codeclimate-action@v9.0.0
-#        env:
-#          CC_TEST_REPORTER_ID: e0b199e87a2813189267e9baa3bf44d5354447ca73e8a4b2d8c027360b05523a
-#        with:
-#          coverageLocations: coverage.xml:clover
-#      - uses: actions/upload-artifact@v4
-#        with:
-#          name: coverage.xml
-#          path: coverage.xml
 
   test-mutant:
     runs-on: ubuntu-latest
@@ -125,12 +113,12 @@ jobs:
     timeout-minutes: 5
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           tools: composer:v2
-      - run: composer install --ignore-platform-req=php --quiet
+      - run: composer install --quiet
         shell: bash
       - run: composer test:mutant
         shell: bash

@@ -96,7 +96,7 @@ class EntityManager implements EntityManagerInterface
                     'identifier' => $element->getIdentifier(),
                     'properties' => $element->getProperties(),
                 ]);
-                $collection->insertOne($element->getProperties());
+                $collection->insertOne($this->withoutNullProperties($element->getProperties()));
             }
             if (ActionType::MERGE === $actionMongoElement->getAction()) {
                 $this->logger?->debug(sprintf(
@@ -107,13 +107,18 @@ class EntityManager implements EntityManagerInterface
                     'identifier' => $element->getIdentifier(),
                     'properties' => $element->getProperties(),
                 ]);
+                $properties = $element->getProperties();
+                $update = ['$set' => $this->withoutNullProperties($properties)];
+                $nullPropertyNames = array_keys(array_filter($properties, static fn (mixed $value): bool => null === $value));
+                if (count($nullPropertyNames) > 0) {
+                    // a property which is null is not stored, it is removed from the document
+                    $update['$unset'] = array_fill_keys($nullPropertyNames, '');
+                }
                 $collection->updateOne(
                     [
                         '_id' => $element->getIdentifier(),
                     ],
-                    [
-                        '$set' => $element->getProperties(),
-                    ],
+                    $update,
                     [
                         'upsert' => true,
                     ]
@@ -147,6 +152,16 @@ class EntityManager implements EntityManagerInterface
         return $this;
     }
 
+    /**
+     * @param array<string, mixed> $properties
+     *
+     * @return array<string, mixed>
+     */
+    private function withoutNullProperties(array $properties): array
+    {
+        return array_filter($properties, static fn (mixed $value): bool => null !== $value);
+    }
+
     public function getOneByIdentifier(string $collection, int|string $identifier): ?DocumentInterface
     {
         $res = $this->client->selectDatabase($this->database)->selectCollection($collection)
@@ -158,7 +173,7 @@ class EntityManager implements EntityManagerInterface
         if (null === $res) {
             return null;
         }
-        if (!($res instanceof BSONDocument)) {
+        if (!$res instanceof BSONDocument) {
             throw new MongoEntityManagerException(sprintf("Mongo returned non BSON document of the type '%s'.", is_object($res) ? get_class($res) : gettype($res)));
         }
         $properties = $res->getArrayCopy();
