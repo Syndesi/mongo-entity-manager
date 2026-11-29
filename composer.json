@@ -22,7 +22,7 @@
         "mongodb/mongodb": "^2.1",
         "psr/log": "^3.0",
         "psr/event-dispatcher": "^1.0",
-        "syndesi/mongo-data-structures": "^0.1"
+        "syndesi/mongo-data-structures": "^0.2"
     },
     "autoload": {
         "psr-4": {
